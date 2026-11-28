@@ -16,7 +16,6 @@ env:
   DATABASE_URL: postgresql://yummy_user:yummy_password@localhost:5432/yummy_db
   REDIS_URL: redis://localhost:6379
   SECRET_KEY: ci-test-secret-key
-  JWT_SECRET: ci-test-secret-key
 
 jobs:
   test-and-validate:
@@ -56,12 +55,12 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: requirements-dev.txt
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
 
       - name: Load database schema
         env:
@@ -101,6 +100,8 @@ jobs:
     needs: test-and-validate
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout repository
@@ -157,6 +158,8 @@ jobs:
     needs: publish
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout repository
