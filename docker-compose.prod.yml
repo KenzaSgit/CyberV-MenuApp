@@ -9,7 +9,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yummy_password}
       DATABASE_URL: postgresql://${POSTGRES_USER:-yummy_user}:${POSTGRES_PASSWORD:-yummy_password}@db:5432/${POSTGRES_DB:-yummy_db}
       REDIS_URL: redis://redis:6379
-      DEMO_DATA: "1"
+      SECRET_KEY: ${SECRET_KEY:-}
+      DEMO_DATA: ${DEMO_DATA:-1}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@yummy.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
     volumes:
       - uploads_data:/app/uploads
     healthcheck:
@@ -49,6 +52,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
   nginx:
     image: nginx:1.27-alpine
     container_name: yummy_nginx_prod

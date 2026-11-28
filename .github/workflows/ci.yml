@@ -8,12 +8,14 @@ on:
     branches: [ main ]
 
 env:
+  IMAGE_NAME: malyxus/cyberv-yummy
   PYTHONPATH: .
   POSTGRES_DB: yummy_db
   POSTGRES_USER: yummy_user
   POSTGRES_PASSWORD: yummy_password
   DATABASE_URL: postgresql://yummy_user:yummy_password@localhost:5432/yummy_db
   REDIS_URL: redis://localhost:6379
+  SECRET_KEY: ci-test-secret-key
 
 jobs:
   test-and-validate:
@@ -90,7 +92,7 @@ jobs:
           context: .
           push: false
           load: true
-          tags: yummy-app:pr-${{ github.sha }}
+          tags: malyxus/cyberv-yummy:pr-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -122,11 +124,11 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ secrets.DOCKERHUB_USERNAME }}/cyberv-yummy
+          images: ${{ env.IMAGE_NAME }}
           tags: |
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,prefix=,format=short,enable=${{ github.ref == 'refs/heads/main' }}
-            type=semver,pattern={{version}},enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=semver,pattern=v{{version}},enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
       - name: "Build and push image (main - amd64 latest + sha)"
         if: github.ref == 'refs/heads/main'
@@ -171,7 +173,7 @@ jobs:
 
       - name: Pull SHA image and start production stack
         env:
-          IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/cyberv-yummy
+          IMAGE_NAME: malyxus/cyberv-yummy
         run: |
           export IMAGE_TAG="${GITHUB_SHA::7}"
           docker compose -f docker-compose.prod.yml pull app
