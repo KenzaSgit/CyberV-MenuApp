@@ -1,4 +1,3 @@
-import os
 from contextlib import asynccontextmanager
 import psycopg2
 from fastapi import FastAPI, Response, status
@@ -24,11 +23,14 @@ app = FastAPI(title="CyberV Yummy API", lifespan=lifespan)
 # Check whether both the API and PostgreSQL are available.
 @app.get("/health")
 def health_check(response: Response):
-    db_url = os.getenv("DATABASE_URL", "postgresql://yummy_user:yummy_password@db:5432/yummy_db")
     try:
-        conn = psycopg2.connect(db_url)
+        from app.db import dsn
+        conn = psycopg2.connect(dsn())
         conn.close()
         return {"status": "OK", "database": "connected"}
+    except RuntimeError as e:  # DATABASE_URL not set
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"status": "ERROR", "database": str(e)}
     except Exception as e:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"status": "ERROR", "database": str(e)}
