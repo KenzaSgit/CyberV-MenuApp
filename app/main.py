@@ -4,7 +4,7 @@ import psycopg2
 from fastapi import FastAPI, Response, status
 from fastapi.staticfiles import StaticFiles
 from app import config
-from app.routers import admin, auth, caisse, commandes, cuisine, dispatch, livraison, public, qr, salle, suivi, ws
+from app.routers import admin, auth, caisse, commandes, cuisine, public, qr, salle, suivi, ws
 from app.seed import bootstrap
 
 
@@ -41,8 +41,6 @@ ROUTERS = (
     cuisine.router,    # F2  écran cuisine
     salle.router,      # F3  écran salle
     caisse.router,     # F4  caisse
-    dispatch.router,   # F5  affectation des livraisons (page de la caisse)
-    livraison.router,  # F6  écran livreur
     qr.router,         # F11 QR codes des tables
 )
 for r in ROUTERS:

@@ -75,9 +75,9 @@ def test_stats_shape(admin):
 
 def test_employees(admin, anon):
     email = f"test-{uuid.uuid4().hex[:8]}@test.local"
-    body = {"nom": "A", "prenom": "B", "email": email, "mot_de_passe": "motdepasse1", "role": "livreur"}
+    body = {"nom": "A", "prenom": "B", "email": email, "mot_de_passe": "motdepasse1", "role": "serveur"}
     e = admin.post("/api/admin/employes", json=body).json()
-    assert e["role"] == "livreur"
+    assert e["role"] == "serveur"
     assert admin.post("/api/admin/employes", json=body).status_code == 409
     assert admin.post("/api/admin/employes", json={**body, "email": "pasunemail"}).status_code == 422
     assert admin.patch(f"/api/admin/employes/{e['id']}", json={"actif": False}).json()["actif"] is False

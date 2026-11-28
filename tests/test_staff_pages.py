@@ -11,7 +11,6 @@ SCREENS = {  # rôle -> (page, script)
     "cuisinier": ("/staff/cuisine.html", "/assets/js/staff/cuisine.js"),
     "serveur": ("/staff/salle.html", "/assets/js/staff/salle.js"),
     "caissier": ("/staff/caisse.html", "/assets/js/staff/caisse.js"),
-    "livreur": ("/staff/livraison.html", "/assets/js/staff/livraison.js"),
 }
 
 

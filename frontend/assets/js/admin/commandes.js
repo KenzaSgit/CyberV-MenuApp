@@ -9,7 +9,6 @@ const filters = {
 const MODES = {
     sur_place: 'Sur place',
     a_emporter: 'À emporter',
-    livraison: 'Livraison',
 };
 
 const STATUSES = {
@@ -17,9 +16,6 @@ const STATUSES = {
     en_preparation: 'En préparation',
     prete: 'Prête',
     servie: 'Servie',
-    en_route: 'En route',
-    livree: 'Livrée',
-    echec: 'Échec',
     annulee: 'Annulée',
     remboursee: 'Remboursée',
 };
@@ -78,10 +74,6 @@ function orderCard(order, isNew) {
                 <small class="muted">· ${ago(order.created_at)}</small>
             </div>
 
-            ${order.mode === 'livraison'
-                ? `<div class="muted">${esc(order.adresse_livraison)}</div>`
-                : ''}
-
             <ul>
                 ${order.lignes.map((line) => `
                     <li>
@@ -99,10 +91,6 @@ function orderCard(order, isNew) {
 
             ${order.note
                 ? `<div class="onote"><b>Note :</b> ${esc(order.note)}</div>`
-                : ''}
-
-            ${order.frais_livraison
-                ? `<div class="muted">Frais de livraison : ${da(order.frais_livraison)}</div>`
                 : ''}
 
             <div class="ofoot">

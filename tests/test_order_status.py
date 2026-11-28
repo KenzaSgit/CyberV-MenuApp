@@ -9,13 +9,12 @@ from fastapi import HTTPException
 from app.db import cursor
 from app.order_status import CLIENT, TRANSITIONS, change_status
 
-ROLES = ["cuisinier", "serveur", "caissier", "livreur", "gerant", "client"]
+ROLES = ["cuisinier", "serveur", "caissier", "gerant", "client"]
 
 # Fixed specification: changes to `TRANSITIONS` must be intentional and reflected in this test.
 SPEC = {
     "cuisinier": {("recue", "en_preparation"), ("en_preparation", "prete")},
     "serveur": {("prete", "servie")},
-    "livreur": {("prete", "en_route"), ("en_route", "livree"), ("en_route", "echec")},
     "caissier": {("recue", "annulee")},
     "client": {("recue", "annulee")},
     "gerant": set(),
@@ -33,14 +32,14 @@ def who(make_employe):
     return _who
 
 
-def change(order_id, new_status, actor, motif=None):
+def change(order_id, new_status, actor):
     with cursor() as cur:  # une transaction par appel, comme dans un routeur
-        return change_status(cur, order_id, new_status, actor, motif)
+        return change_status(cur, order_id, new_status, actor)
 
 
-def refused(order_id, new_status, actor, code, motif=None):
+def refused(order_id, new_status, actor, code):
     with pytest.raises(HTTPException) as e:
-        change(order_id, new_status, actor, motif)
+        change(order_id, new_status, actor)
     assert e.value.status_code == code, e.value.detail
     return e.value.detail
 
@@ -60,8 +59,8 @@ ALLOWED = [(frm, to, role, mode) for (frm, to), (roles, modes) in TRANSITIONS.it
 @pytest.mark.parametrize("frm,to,role,mode", ALLOWED)
 def test_every_allowed_transition_works_and_records_who(frm, to, role, mode, who, make_order, get_order, get_history):
     actor, employe = who(role)
-    cmd = make_order(statut=frm, mode=mode, livreur_id=actor["id"] if role == "livreur" else None)
-    res = change(cmd["id"], to, actor, motif="client absent")
+    cmd = make_order(statut=frm, mode=mode)
+    res = change(cmd["id"], to, actor)
     assert (res["ancien_statut"], res["statut"], res["id"], res["numero"]) == (frm, to, cmd["id"], cmd["numero"])
     assert get_order(cmd["id"])["statut"] == to
     last = get_history(cmd["id"])[-1]
@@ -75,8 +74,7 @@ FORBIDDEN = [(frm, to, role) for (frm, to), (roles, _) in TRANSITIONS.items() fo
 @pytest.mark.parametrize("frm,to,role", FORBIDDEN)
 def test_wrong_role_is_refused_and_nothing_changes(frm, to, role, who, make_order, get_order):
     actor, _ = who(role)
-    mode = "livraison" if to in ("en_route", "livree", "echec") else "sur_place"
-    cmd = make_order(statut=frm, mode=mode)
+    cmd = make_order(statut=frm, mode="sur_place")
     assert refused(cmd["id"], to, actor, 403) == "Accès refusé pour votre rôle"
     assert get_order(cmd["id"])["statut"] == frm
 
@@ -93,9 +91,6 @@ def test_wrong_role_learns_nothing_about_the_order(who):
     ("en_preparation", "servie", "serveur"),    # pas encore prête
     ("prete", "en_preparation", "cuisinier"),   # pas de retour en arrière
     ("servie", "en_preparation", "cuisinier"),
-    ("livree", "en_route", "livreur"),
-    ("prete", "livree", "livreur"),             # il faut passer par « en route »
-    ("prete", "echec", "livreur"),
     ("en_preparation", "annulee", "caissier"),  # annulation : seulement tant que « reçue »
     ("prete", "annulee", "client"),
     ("servie", "annulee", "caissier"),
@@ -103,7 +98,7 @@ def test_wrong_role_learns_nothing_about_the_order(who):
 ])
 def test_impossible_transitions_return_409(frm, to, role, who, make_order, get_order):
     actor, _ = who(role)
-    cmd = make_order(statut=frm, mode="livraison", livreur_id=actor["id"] if role == "livreur" else None)
+    cmd = make_order(statut=frm, mode="sur_place")
     refused(cmd["id"], to, actor, 409)
     assert get_order(cmd["id"])["statut"] == frm
 
@@ -128,40 +123,6 @@ def test_unknown_statuses_and_missing_order(who, make_order):
     for bad in ("recue", "remboursee", "n_importe_quoi"):
         refused(cmd["id"], bad, cuisinier, 422)
     refused(99999999, "en_preparation", cuisinier, 404)
-
-
-# ---------------------------------------------------------------- mode de la commande
-def test_delivery_is_not_served_at_the_table(who, make_order):
-    serveur, _ = who("serveur")
-    refused(make_order(statut="prete", mode="livraison")["id"], "servie", serveur, 409)
-
-
-@pytest.mark.parametrize("mode", ["sur_place", "a_emporter"])
-def test_on_site_orders_do_not_go_on_the_road(mode, who, make_order):
-    livreur, _ = who("livreur")
-    refused(make_order(statut="prete", mode=mode, livreur_id=livreur["id"])["id"], "en_route", livreur, 409)
-
-
-# ---------------------------------------------------------------- livreur
-def test_delivery_person_only_touches_own_deliveries(who, make_order, make_employe, get_order):
-    mine, _ = who("livreur")
-    other = make_employe("livreur")
-    cmd = make_order(statut="prete", mode="livraison", livreur_id=other["id"])
-    assert refused(cmd["id"], "en_route", mine, 403) == "Cette livraison ne vous est pas assignée"
-    unassigned = make_order(statut="prete", mode="livraison")
-    refused(unassigned["id"], "en_route", mine, 403)
-    assert get_order(cmd["id"])["statut"] == "prete" and get_order(unassigned["id"])["statut"] == "prete"
-
-
-def test_failed_delivery_needs_a_reason(who, make_order, get_order):
-    livreur, _ = who("livreur")
-    cmd = make_order(statut="en_route", mode="livraison", livreur_id=livreur["id"])
-    for bad in (None, "", "   "):
-        refused(cmd["id"], "echec", livreur, 422, motif=bad)
-    assert get_order(cmd["id"])["statut"] == "en_route"
-    change(cmd["id"], "echec", livreur, motif="  Personne à l'adresse  ")
-    o = get_order(cmd["id"])
-    assert o["statut"] == "echec" and o["motif_echec"] == "Personne à l'adresse" and o["terminee_at"] is not None
 
 
 # ---------------------------------------------------------------- annulation et remboursement
@@ -195,18 +156,15 @@ def test_timestamps_follow_the_statuses(who, make_order, get_order):
     assert get_order(cmd["id"])["terminee_at"] is not None
 
 
-def test_full_dine_in_and_delivery_flows(who, make_order, get_history, get_order):
+def test_full_dine_in_and_takeaway_flows(who, make_order, get_history, get_order):
     cuisinier, _ = who("cuisinier")
     serveur, _ = who("serveur")
-    livreur, _ = who("livreur")
-    sur_place = make_order(mode="sur_place")
-    for to, a in (("en_preparation", cuisinier), ("prete", cuisinier), ("servie", serveur)):
-        change(sur_place["id"], to, a)
-    assert get_order(sur_place["id"])["statut"] == "servie"
-    livraison = make_order(mode="livraison", livreur_id=livreur["id"])
-    for to, a in (("en_preparation", cuisinier), ("prete", cuisinier), ("en_route", livreur), ("livree", livreur)):
-        change(livraison["id"], to, a)
-    assert [h["nouveau_statut"] for h in get_history(livraison["id"])] == ["en_preparation", "prete", "en_route", "livree"]
+    for mode in ("sur_place", "a_emporter"):
+        cmd = make_order(mode=mode)
+        for to, a in (("en_preparation", cuisinier), ("prete", cuisinier), ("servie", serveur)):
+            change(cmd["id"], to, a)
+        assert get_order(cmd["id"])["statut"] == "servie"
+        assert [h["nouveau_statut"] for h in get_history(cmd["id"])] == ["en_preparation", "prete", "servie"]
 
 
 # ---------------------------------------------------------------- deux appels en même temps
