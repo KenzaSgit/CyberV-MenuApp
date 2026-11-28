@@ -1,6 +1,6 @@
 services:
   app:
-    image: ${IMAGE_NAME:-ghcr.io/malaktk5/cyberv-menuapp}:${IMAGE_TAG:-latest}
+    image: ${IMAGE_NAME:-malyxus/cyberv-yummy}:${IMAGE_TAG:-v0.4.0}
     container_name: yummy_app_prod
     restart: unless-stopped
     environment:
@@ -9,7 +9,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yummy_password}
       DATABASE_URL: postgresql://${POSTGRES_USER:-yummy_user}:${POSTGRES_PASSWORD:-yummy_password}@db:5432/${POSTGRES_DB:-yummy_db}
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+      DEMO_DATA: ${DEMO_DATA:-1}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@yummy.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
     volumes:
       - uploads_data:/app/uploads
     healthcheck:
