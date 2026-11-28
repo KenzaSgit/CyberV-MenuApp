@@ -9,4 +9,5 @@ __pycache__/
 .venv/
 .pytest_cache/
 .coverage
-docker-compose.override.yml
+docker-compose*.yml
+Dockerfile
