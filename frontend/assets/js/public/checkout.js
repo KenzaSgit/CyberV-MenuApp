@@ -5,7 +5,6 @@ import { api } from '../shared/api.js';
 const MODES = [
     ['sur_place', 'Sur place'],
     ['a_emporter', 'À emporter'],
-    ['livraison', 'Livraison'],
 ];
 
 function setCardFieldFormatting(dialog) {
@@ -145,11 +144,9 @@ function showConfirmation(order) {
             </p>
 
             <p class="muted">
-                ${order.mode === 'livraison'
-                    ? 'Notre livreur vous appellera à son arrivée.'
-                    : order.mode === 'a_emporter'
-                        ? 'Nous vous préviendrons quand elle sera prête.'
-                        : 'Nous préparons votre commande, merci de patienter à votre table.'}
+                ${order.mode === 'a_emporter'
+                    ? 'Nous vous préviendrons quand elle sera prête.'
+                    : 'Nous préparons votre commande, merci de patienter à votre table.'}
             </p>
 
             <div class="mbtns confirmation-actions">
@@ -252,17 +249,6 @@ export async function openCheckout({ items, onSuccess }) {
                 </div>
             </div>
 
-            <div id="g-adr" hidden>
-                <label>
-                    Adresse de livraison*
-                    <textarea name="adresse_livraison" rows="2" maxlength="300"></textarea>
-                </label>
-
-                <small class="muted">
-                    Frais de livraison : ${da(options.frais_livraison)}
-                </small>
-            </div>
-
             <label>
                 Une note pour la cuisine ?
                 <textarea
@@ -332,11 +318,6 @@ export async function openCheckout({ items, onSuccess }) {
             <div class="recap">
                 <div><span>Sous-total</span><b>${da(subtotal)}</b></div>
 
-                <div id="r-frais">
-                    <span>Frais de livraison</span>
-                    <b id="r-frais-montant">${da(0)}</b>
-                </div>
-
                 <div class="grand">
                     <span>Total</span>
                     <b id="r-total">${da(subtotal)}</b>
@@ -364,15 +345,7 @@ export async function openCheckout({ items, onSuccess }) {
 
         $('#g-table', dialog).hidden = mode !== 'sur_place';
         $('#g-client', dialog).hidden = mode === 'sur_place';
-        $('#g-adr', dialog).hidden = mode !== 'livraison';
         $('#g-card', dialog).hidden = paymentMode !== 'en_ligne';
-
-        const deliveryFee = mode === 'livraison'
-            ? options.frais_livraison
-            : 0;
-
-        $('#r-frais-montant', dialog).textContent = da(deliveryFee);
-        $('#r-total', dialog).textContent = da(subtotal + deliveryFee);
     };
 
     form.addEventListener('change', refreshCheckout);
@@ -408,14 +381,6 @@ export async function openCheckout({ items, onSuccess }) {
             return;
         }
 
-        if (
-            mode === 'livraison'
-            && getFieldValue('adresse_livraison').trim().length < 5
-        ) {
-            error.textContent = 'Indiquez votre adresse de livraison.';
-            return;
-        }
-
         if (paymentMode === 'en_ligne') {
             if (!/^\d{13,19}$/.test($('#cc-num', dialog).value.replace(/\s/g, ''))) {
                 error.textContent = 'Numéro de carte invalide.';
@@ -446,9 +411,6 @@ export async function openCheckout({ items, onSuccess }) {
                 client_telephone: mode === 'sur_place'
                     ? null
                     : getFieldValue('client_telephone').trim() || null,
-                adresse_livraison: mode === 'livraison'
-                    ? getFieldValue('adresse_livraison').trim()
-                    : null,
                 note: getFieldValue('note').trim() || null,
                 paiement_mode: paymentMode,
                 lignes: items.map((item) => ({

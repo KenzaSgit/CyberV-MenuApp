@@ -8,7 +8,6 @@ export const ROLES = {
     cuisinier: 'Cuisinier',
     serveur: 'Serveur',
     caissier: 'Caissier',
-    livreur: 'Livreur',
 };
 
 export const ROLE_HOME = {
@@ -16,7 +15,6 @@ export const ROLE_HOME = {
     cuisinier: '/staff/cuisine.html',
     serveur: '/staff/salle.html',
     caissier: '/staff/caisse.html',
-    livreur: '/staff/livraison.html',
 };
 
 export async function logout() {

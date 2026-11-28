@@ -9,7 +9,6 @@ actions.innerHTML = `<button class="ghost sm" id="krefresh">Actualiser</button>`
 const MODES = {
     sur_place: 'Sur place',
     a_emporter: 'À emporter',
-    livraison: 'Livraison',
 };
 
 const STATUTS = {

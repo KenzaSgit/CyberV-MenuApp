@@ -6,7 +6,6 @@ const ROLES = {
     cuisinier: 'Cuisinier',
     serveur: 'Serveur',
     caissier: 'Caissier',
-    livreur: 'Livreur',
 };
 
 export async function render(root) {

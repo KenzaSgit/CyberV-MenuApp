@@ -9,7 +9,6 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config
 from app.db import cursor
 from app.main import app
 from app.routers import commandes as commandes_router
@@ -69,8 +68,8 @@ def create_plat(prix=500, nom=None, disponible=True, archive=False, temps_prepar
 
 # ---------------------------------------------------------------- commandes
 def create_order(statut="recue", mode="sur_place", paiement_mode="especes", paiement_statut=None, plat=None, quantite=1,
-                 lignes=None, table_numero=1, livreur_id=None, serveur_id=None, note=None, client_nom=None,
-                 client_telephone=None, adresse_livraison=None, motif_echec=None, created_at=None):
+                 lignes=None, table_numero=1, serveur_id=None, note=None, client_nom=None,
+                 client_telephone=None, created_at=None):
     """Crée une commande directement en base, déjà au statut voulu (sans passer par l'API, donc sans règle de transition).
 
     plat / quantite   une seule ligne ; sans `plat`, un plat de test neuf est créé.
@@ -88,17 +87,15 @@ def create_order(statut="recue", mode="sur_place", paiement_mode="especes", paie
     if mode != "sur_place":
         client_nom = client_nom or "Client Test"
         client_telephone = client_telephone or "0550123456"
-    if mode == "livraison":
-        adresse_livraison = adresse_livraison or "12 rue des Tests"
     with cursor() as cur:
         table_id = None
         if mode == "sur_place":
             cur.execute("SELECT id FROM tables_restaurant WHERE numero = %s", (table_numero,))
             table_id = cur.fetchone()["id"]
-        cur.execute("""INSERT INTO commandes (mode, table_id, serveur_id, livreur_id, client_nom, client_telephone, adresse_livraison,
+        cur.execute("""INSERT INTO commandes (mode, table_id, serveur_id, client_nom, client_telephone,
                                               note, paiement_mode, created_at)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, COALESCE(%s, now())) RETURNING id, numero, suivi_token""",
-                    (mode, table_id, serveur_id, livreur_id, client_nom, client_telephone, adresse_livraison, note, paiement_mode, created_at))
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, COALESCE(%s, now())) RETURNING id, numero, suivi_token""",
+                    (mode, table_id, serveur_id, client_nom, client_telephone, note, paiement_mode, created_at))
         cmd, sous, resolved = cur.fetchone(), 0.0, []
         for p, q in lignes:
             pid = p["id"] if isinstance(p, dict) else p
@@ -108,16 +105,15 @@ def create_order(statut="recue", mode="sur_place", paiement_mode="especes", paie
             cur.execute("""INSERT INTO lignes_commande (commande_id, plat_id, nom_plat, prix_unitaire, quantite, total_ligne)
                            VALUES (%s, %s, %s, %s, %s, %s)""", (cmd["id"], row["id"], row["nom"], row["prix"], q, row["prix"] * q))
             resolved.append((row, q))
-        frais = float(config.DELIVERY_FEE) if mode == "livraison" else 0.0
         if paiement_statut is None:
             paiement_statut = "paye" if paiement_mode == "en_ligne" else "en_attente"
         # les lignes sont déjà posées : on peut maintenant quitter « recue »
-        cur.execute("""UPDATE commandes SET sous_total = %s, frais_livraison = %s, total = %s, paiement_statut = %s,
-                                            statut = %s, motif_echec = %s WHERE id = %s""",
-                    (sous, frais, sous + frais, paiement_statut, statut, motif_echec, cmd["id"]))
+        cur.execute("""UPDATE commandes SET sous_total = %s, total = %s, paiement_statut = %s,
+                                            statut = %s WHERE id = %s""",
+                    (sous, sous, paiement_statut, statut, cmd["id"]))
     return {"id": cmd["id"], "numero": cmd["numero"], "suivi_token": str(cmd["suivi_token"]), "mode": mode, "statut": statut,
-            "paiement_mode": paiement_mode, "paiement_statut": paiement_statut, "sous_total": sous, "frais_livraison": frais,
-            "total": sous + frais, "note": note, "lignes": resolved}
+            "paiement_mode": paiement_mode, "paiement_statut": paiement_statut, "sous_total": sous,
+            "total": sous, "note": note, "lignes": resolved}
 
 
 def _where(ref):
@@ -128,7 +124,7 @@ def fetch_order(ref):
     col, val = _where(ref)
     with cursor() as cur:
         cur.execute(f"""SELECT id, numero, mode::text AS mode, statut::text AS statut, paiement_mode::text AS paiement_mode,
-                               paiement_statut::text AS paiement_statut, motif_echec, livreur_id, serveur_id, total::float AS total,
+                               paiement_statut::text AS paiement_statut, serveur_id, total::float AS total,
                                created_at, prise_en_charge_at, prete_at, terminee_at
                         FROM commandes WHERE {col} = %s""", (val,))
         return cur.fetchone()
@@ -150,7 +146,6 @@ def purge_test_data():
         cur.execute("""DELETE FROM commandes
                        WHERE note LIKE %(plat)s
                           OR serveur_id IN (SELECT id FROM employes WHERE email LIKE %(mail)s)
-                          OR livreur_id IN (SELECT id FROM employes WHERE email LIKE %(mail)s)
                           OR id IN (SELECT l.commande_id FROM lignes_commande l JOIN plats p ON p.id = l.plat_id WHERE p.nom LIKE %(plat)s)""",
                     {"plat": like_plat, "mail": like_mail})            # lignes et historique partent en cascade
         cur.execute("DELETE FROM options_plat WHERE plat_id IN (SELECT id FROM plats WHERE nom LIKE %s)", (like_plat,))

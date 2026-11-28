@@ -1,9 +1,9 @@
 BEGIN;
 
 -- ===== TYPES =====
-CREATE TYPE role_employe    AS ENUM ('serveur', 'cuisinier', 'caissier', 'livreur', 'gerant');
-CREATE TYPE mode_commande   AS ENUM ('sur_place', 'a_emporter', 'livraison');
-CREATE TYPE statut_commande AS ENUM ('recue', 'en_preparation', 'prete', 'servie', 'en_route', 'livree', 'echec', 'annulee', 'remboursee');
+CREATE TYPE role_employe    AS ENUM ('serveur', 'cuisinier', 'caissier', 'gerant');
+CREATE TYPE mode_commande   AS ENUM ('sur_place', 'a_emporter');
+CREATE TYPE statut_commande AS ENUM ('recue', 'en_preparation', 'prete', 'servie', 'annulee', 'remboursee');
 CREATE TYPE mode_paiement   AS ENUM ('especes', 'en_ligne');
 CREATE TYPE statut_paiement AS ENUM ('en_attente', 'paye', 'rembourse');
 
@@ -68,19 +68,15 @@ CREATE TABLE commandes (
     statut             statut_commande NOT NULL DEFAULT 'recue',
     table_id           BIGINT REFERENCES tables_restaurant(id),
     serveur_id         BIGINT REFERENCES employes(id),
-    livreur_id         BIGINT REFERENCES employes(id),
 
     client_nom         VARCHAR(100),
     client_telephone   VARCHAR(30),
-    adresse_livraison  TEXT,
-    motif_echec        TEXT,
     note               TEXT,
 
     paiement_mode      mode_paiement NOT NULL DEFAULT 'especes',
     paiement_statut    statut_paiement NOT NULL DEFAULT 'en_attente',
 
     sous_total         NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (sous_total >= 0),
-    frais_livraison    NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (frais_livraison >= 0),
     total              NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (total >= 0),
 
     created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -89,8 +85,7 @@ CREATE TABLE commandes (
     prete_at           TIMESTAMPTZ,
     terminee_at        TIMESTAMPTZ,
 
-    CONSTRAINT chk_sur_place CHECK (mode <> 'sur_place' OR table_id IS NOT NULL),
-    CONSTRAINT chk_livraison CHECK (mode <> 'livraison' OR (adresse_livraison IS NOT NULL AND client_telephone IS NOT NULL))
+    CONSTRAINT chk_sur_place CHECK (mode <> 'sur_place' OR table_id IS NOT NULL)
 );
 CREATE INDEX idx_commandes_statut  ON commandes(statut);
 CREATE INDEX idx_commandes_created ON commandes(created_at);
@@ -133,7 +128,7 @@ BEGIN
 
         IF NEW.statut = 'en_preparation' THEN NEW.prise_en_charge_at := now(); END IF;
         IF NEW.statut = 'prete'          THEN NEW.prete_at := now(); END IF;
-        IF NEW.statut IN ('servie', 'livree', 'echec', 'annulee', 'remboursee') THEN
+        IF NEW.statut IN ('servie', 'annulee', 'remboursee') THEN
             NEW.terminee_at := now();
         END IF;
 

@@ -9,4 +9,3 @@ TZ_HOURS = int(os.getenv("TZ_OFFSET_HOURS", "1"))  # Algérie : UTC+1, sans heur
 LOCAL_TZ = timezone(timedelta(hours=TZ_HOURS))
 COOKIE = "yummy_session"
 SESSION_HOURS = 8
-DELIVERY_FEE = int(os.getenv("DELIVERY_FEE", "200"))  # DA

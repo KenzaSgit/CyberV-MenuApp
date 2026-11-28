@@ -50,7 +50,7 @@ def seed_demo():
         cur.execute("SELECT count(*) AS n FROM commandes")
         if cur.fetchone()["n"]:
             return
-        for nom, prenom, role in [("Benali", "Karim", "cuisinier"), ("Hadj", "Sarah", "serveur"), ("Messaoud", "Lina", "caissier"), ("Saidi", "Yacine", "livreur")]:
+        for nom, prenom, role in [("Benali", "Karim", "cuisinier"), ("Hadj", "Sarah", "serveur"), ("Messaoud", "Lina", "caissier")]:
             cur.execute("""INSERT INTO employes (nom, prenom, email, mot_de_passe_hash, role) VALUES (%s, %s, %s, %s, %s)
                            ON CONFLICT (email) DO NOTHING""", (nom, prenom, f"{prenom.lower()}@yummy.dz", hash_password(secrets.token_urlsafe(12)), role))
         cur.execute("SELECT id, nom, prix::float AS prix FROM plats WHERE disponible AND NOT archive")
@@ -64,24 +64,23 @@ def seed_demo():
                 t = (now - timedelta(days=d)).replace(hour=(hour - config.TZ_HOURS) % 24, minute=rnd.randint(0, 59), second=0, microsecond=0)
                 if t > now:
                     continue
-                mode = rnd.choice(["sur_place"] * 3 + ["a_emporter", "livraison"])
+                mode = rnd.choice(["sur_place"] * 3 + ["a_emporter"])
                 recent = now - t < timedelta(hours=3)
-                final = rnd.choices(["servie" if mode != "livraison" else "livree", "annulee"], [92, 8])[0]
+                final = rnd.choices(["servie", "annulee"], [92, 8])[0]
                 if recent:
                     final = rnd.choice(["recue", "en_preparation", "prete"])
-                cur.execute("""INSERT INTO commandes (mode, table_id, client_nom, client_telephone, adresse_livraison, paiement_mode, created_at)
-                               VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-                            (mode, rnd.choice(tables) if mode == "sur_place" else None, "Client", "0550000000" if mode == "livraison" else None,
-                             "Adresse de démonstration" if mode == "livraison" else None, rnd.choice(["especes", "en_ligne"]), t))
+                cur.execute("""INSERT INTO commandes (mode, table_id, client_nom, paiement_mode, created_at)
+                               VALUES (%s, %s, %s, %s, %s) RETURNING id""",
+                            (mode, rnd.choice(tables) if mode == "sur_place" else None, "Client",
+                             rnd.choice(["especes", "en_ligne"]), t))
                 oid, sous = cur.fetchone()["id"], 0.0
                 for p in rnd.sample(plats, rnd.randint(1, min(3, len(plats)))):
                     q = rnd.randint(1, 3); sous += p["prix"] * q
                     cur.execute("INSERT INTO lignes_commande (commande_id, plat_id, nom_plat, prix_unitaire, quantite, total_ligne) VALUES (%s,%s,%s,%s,%s,%s)",
                                 (oid, p["id"], p["nom"], p["prix"], q, p["prix"] * q))
-                frais = 200 if mode == "livraison" else 0
-                paye = "paye" if final in ("servie", "livree") else "en_attente"
-                cur.execute("UPDATE commandes SET sous_total=%s, frais_livraison=%s, total=%s, statut=%s, paiement_statut=%s WHERE id=%s",
-                            (sous, frais, sous + frais, final, paye, oid))
+                paye = "paye" if final == "servie" else "en_attente"
+                cur.execute("UPDATE commandes SET sous_total=%s, total=%s, statut=%s, paiement_statut=%s WHERE id=%s",
+                            (sous, sous, final, paye, oid))
                 pec = t + timedelta(minutes=rnd.randint(2, 5)); prete = pec + timedelta(minutes=rnd.randint(8, 30))
                 if final == "annulee":
                     times = (None, None, t + timedelta(minutes=rnd.randint(1, 3)))

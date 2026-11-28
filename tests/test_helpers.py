@@ -1,12 +1,11 @@
 """Tests that the shared fixtures create valid test data and clean it up."""
 import pytest
 
-from app import config
 from app.db import cursor
 
-ROLES = ["gerant", "cuisinier", "serveur", "caissier", "livreur"]
-STATUTS = ["recue", "en_preparation", "prete", "servie", "en_route", "livree", "echec", "annulee", "remboursee"]
-MODES = ["sur_place", "a_emporter", "livraison"]
+ROLES = ["gerant", "cuisinier", "serveur", "caissier"]
+STATUTS = ["recue", "en_preparation", "prete", "servie", "annulee", "remboursee"]
+MODES = ["sur_place", "a_emporter"]
 
 
 # ---------------------------------------------------------------- employés et connexion
@@ -19,7 +18,7 @@ def test_login_as_gives_a_connected_client_for_every_role(role, login_as):
 
 
 def test_make_employe_options(make_employe, anon):
-    inactive = make_employe("livreur", actif=False)
+    inactive = make_employe("serveur", actif=False)
     assert anon.post("/api/auth/login", json={"email": inactive["email"], "mot_de_passe": inactive["password"]}).status_code == 401
     custom = make_employe("caissier", password="UnAutreMotDePasse1")
     assert anon.post("/api/auth/login", json={"email": custom["email"], "mot_de_passe": "UnAutreMotDePasse1"}).status_code == 200
@@ -80,17 +79,13 @@ def test_make_order_totals_and_lines(make_order, make_plat, get_order):
         cur.execute("SELECT count(*) AS n, sum(total_ligne)::float AS s FROM lignes_commande WHERE commande_id = %s", (cmd["id"],))
         r = cur.fetchone()
     assert (r["n"], r["s"]) == (2, 1050)
-    delivery = make_order(mode="livraison", plat=a, quantite=3)
-    assert delivery["frais_livraison"] == config.DELIVERY_FEE and delivery["total"] == 900 + config.DELIVERY_FEE
-    assert get_order(delivery["id"])["total"] == delivery["total"]
 
 
 def test_make_order_assignments_and_dates(make_order, make_employe, get_order):
-    livreur, serveur = make_employe("livreur"), make_employe("serveur")
-    cmd = make_order(mode="livraison", statut="en_route", livreur_id=livreur["id"], serveur_id=serveur["id"], created_at="2026-01-02 12:00:00+00")
+    serveur = make_employe("serveur")
+    cmd = make_order(mode="sur_place", statut="servie", serveur_id=serveur["id"], created_at="2026-01-02 12:00:00+00")
     o = get_order(cmd["id"])
-    assert (o["livreur_id"], o["serveur_id"]) == (livreur["id"], serveur["id"]) and str(o["created_at"]).startswith("2026-01-02")
-    assert get_order(make_order(statut="echec", mode="livraison", motif_echec="porte fermée")["id"])["motif_echec"] == "porte fermée"
+    assert o["serveur_id"] == serveur["id"] and str(o["created_at"]).startswith("2026-01-02")
     assert get_order(make_order(mode="sur_place", table_numero=3)["id"])["id"]  # une autre table du jeu de départ
 
 
@@ -109,7 +104,7 @@ def test_get_history_of_a_made_order(make_order, get_history):
 def test_purge_removes_everything_the_tests_created(admin, make_plat, make_order, make_employe, purge):
     admin.post("/api/admin/categories", json={"nom": "ZZ_TEST_ViaApi"})
     cmd = make_order(paiement_mode="en_ligne", statut="prete")
-    make_employe("livreur")
+    make_employe("serveur")
     purge()
     with cursor() as cur:
         cur.execute("SELECT count(*) AS n FROM commandes WHERE id = %s", (cmd["id"],))
