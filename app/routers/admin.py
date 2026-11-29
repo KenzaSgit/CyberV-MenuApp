@@ -8,7 +8,7 @@ from app import config
 from app.db import cursor
 from app.security import hash_password, require_role
 
-Role = Literal["serveur", "cuisinier", "caissier", "livreur", "gerant"]
+Role = Literal["serveur", "cuisinier", "caissier", "gerant"]
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_role("gerant"))])
 staff = APIRouter(prefix="/api/staff", tags=["staff"])  # accessible aussi au cuisinier
 
@@ -203,9 +203,9 @@ def list_employes():
     with cursor() as cur:
         cur.execute("SELECT id, nom, prenom, email, telephone, role::text AS role, actif FROM employes ORDER BY role, nom")
         rows = cur.fetchall()
-    par_role = {r: 0 for r in ("gerant", "cuisinier", "serveur", "caissier", "livreur")}
+    par_role = {r: 0 for r in ("gerant", "cuisinier", "serveur", "caissier")}
     for r in rows:
-        if r["actif"]:
+        if r["actif"] and r["role"] in par_role:
             par_role[r["role"]] += 1
     return {"total": sum(par_role.values()), "par_role": par_role, "employes": rows}
 
@@ -259,14 +259,14 @@ def period_range(period: str, d: Optional[str]):
 @router.get("/stats")
 def stats(period: Literal["day", "week", "month", "year"] = "day", date: Optional[str] = None):
     a, b, ua, ub = period_range(period, date)
-    valid = "statut NOT IN ('annulee','remboursee','echec')"
+    valid = "statut NOT IN ('annulee','remboursee')"
     w = "created_at >= %s AND created_at < %s"
     fmt = {"day": 'HH24"h"', "year": "MM/YYYY"}.get(period, "DD/MM")
     with cursor() as cur:
         cur.execute(f"""SELECT count(*) FILTER (WHERE {valid})::int AS commandes,
                                count(*) FILTER (WHERE NOT ({valid}))::int AS annulees,
-                               count(*) FILTER (WHERE statut IN ('servie','livree'))::int AS terminees,
-                               coalesce(sum(total) FILTER (WHERE statut IN ('servie','livree')), 0)::float AS ca,
+                               count(*) FILTER (WHERE statut = 'servie')::int AS terminees,
+                               coalesce(sum(total) FILTER (WHERE statut = 'servie'), 0)::float AS ca,
                                (avg(extract(epoch FROM (prete_at - prise_en_charge_at)) / 60)
                                   FILTER (WHERE prete_at IS NOT NULL AND prise_en_charge_at IS NOT NULL AND {valid}))::float AS prep_min
                         FROM commandes WHERE {w}""", (ua, ub))
@@ -283,10 +283,10 @@ def stats(period: Literal["day", "week", "month", "year"] = "day", date: Optiona
         pointe = cur.fetchall()
         cur.execute(f"""SELECT to_char(created_at + make_interval(hours => %s), %s) AS label, min(created_at) AS t,
                                count(*)::int AS commandes,
-                               coalesce(sum(total) FILTER (WHERE statut IN ('servie','livree')), 0)::float AS ca
+                               coalesce(sum(total) FILTER (WHERE statut = 'servie'), 0)::float AS ca
                         FROM commandes WHERE {w} AND {valid} GROUP BY label ORDER BY t""", (config.TZ_HOURS, fmt, ua, ub))
         serie = [{"label": r["label"], "commandes": r["commandes"], "ca": r["ca"]} for r in cur.fetchall()]
-        cur.execute("SELECT count(*)::int AS n FROM commandes WHERE statut IN ('recue','en_preparation','prete','en_route')")
+        cur.execute("SELECT count(*)::int AS n FROM commandes WHERE statut IN ('recue','en_preparation','prete')")
         en_cours = cur.fetchone()["n"]
         cur.execute("SELECT numero, mode::text AS mode, statut::text AS statut, total::float AS total, created_at FROM commandes ORDER BY created_at DESC LIMIT 6")
         recentes = cur.fetchall()
@@ -302,7 +302,7 @@ def stats(period: Literal["day", "week", "month", "year"] = "day", date: Optiona
 
 
 # ---------- commandes reçues (onglet « Commandes » du gérant) ----------
-GROUPES = {"encours": ("recue", "en_preparation", "prete", "en_route"), "terminees": ("servie", "livree"), "annulees": ("annulee", "echec", "remboursee")}
+GROUPES = {"encours": ("recue", "en_preparation", "prete"), "terminees": ("servie",), "annulees": ("annulee", "remboursee")}
 
 
 @router.get("/commandes")
@@ -313,8 +313,8 @@ def list_commandes(statut: Literal["encours", "terminees", "annulees", "toutes"]
     if q and q.strip():
         where.append("(c.numero ILIKE %s OR c.client_nom ILIKE %s)"); params += [f"%{q.strip()}%"] * 2
     sql = f"""SELECT c.id, c.numero, c.mode::text AS mode, c.statut::text AS statut, t.numero AS table_numero, c.client_nom, c.client_telephone,
-                     c.adresse_livraison, c.note, c.paiement_mode::text AS paiement_mode, c.paiement_statut::text AS paiement_statut,
-                     c.sous_total::float AS sous_total, c.frais_livraison::float AS frais_livraison, c.total::float AS total, c.created_at,
+                     c.note, c.paiement_mode::text AS paiement_mode, c.paiement_statut::text AS paiement_statut,
+                     c.sous_total::float AS sous_total, c.total::float AS total, c.created_at,
                      coalesce(json_agg(json_build_object('nom', l.nom_plat, 'quantite', l.quantite, 'total', l.total_ligne::float, 'commentaire', l.commentaire)
                               ORDER BY l.id) FILTER (WHERE l.id IS NOT NULL), '[]'::json) AS lignes
               FROM commandes c LEFT JOIN tables_restaurant t ON t.id = c.table_id LEFT JOIN lignes_commande l ON l.commande_id = c.id
@@ -329,7 +329,7 @@ def resume_commandes():
     """Léger, interrogé en continu par le menu latéral : badge + détection des nouvelles commandes."""
     with cursor() as cur:
         cur.execute("""SELECT count(*) FILTER (WHERE statut = 'recue')::int AS recues,
-                              count(*) FILTER (WHERE statut IN ('recue','en_preparation','prete','en_route'))::int AS en_cours,
+                              count(*) FILTER (WHERE statut IN ('recue','en_preparation','prete'))::int AS en_cours,
                               coalesce(max(id), 0)::int AS derniere_id FROM commandes""")
         r = cur.fetchone()
         cur.execute("SELECT numero FROM commandes ORDER BY id DESC LIMIT 1")

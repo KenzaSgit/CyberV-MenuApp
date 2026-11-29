@@ -6,7 +6,7 @@ from app.db import cursor
 from app.security import make_token
 from tests.conftest import PWD
 
-ROLES = ["gerant", "cuisinier", "serveur", "caissier", "livreur"]
+ROLES = ["gerant", "cuisinier", "serveur", "caissier"]
 MISSING_ID = 999999999  # id de plat qui n'existe pas
 
 

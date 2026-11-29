@@ -1,6 +1,6 @@
 """Centralizes order status changes and validates them before updating the database.
 
-Kitchen, dining room, delivery, cashier, and customer actions should call
+Kitchen, dining room, cashier, and customer actions should call
 `change_status`; they should not update the `commandes` table directly.
 """
 
@@ -11,28 +11,22 @@ from fastapi import HTTPException
 # Routers must look up the order using its `suivi_token` before calling this code.
 CLIENT = {"id": None, "role": "client"}
 
-TOUS_MODES = ("sur_place", "a_emporter", "livraison")
-SUR_PLACE_OU_EMPORTER = ("sur_place", "a_emporter")
-LIVRAISON = ("livraison",)
+TOUS_MODES = ("sur_place", "a_emporter")
 
 # Maps (current status, next status) to the roles and order modes that allow the change.
 TRANSITIONS = {
     ("recue", "en_preparation"): (("cuisinier",), TOUS_MODES),
     ("en_preparation", "prete"): (("cuisinier",), TOUS_MODES),
-    ("prete", "servie"): (("serveur",), SUR_PLACE_OU_EMPORTER),
-    ("prete", "en_route"): (("livreur",), LIVRAISON),
-    ("en_route", "livree"): (("livreur",), LIVRAISON),
-    ("en_route", "echec"): (("livreur",), LIVRAISON),
+    ("prete", "servie"): (("serveur",), TOUS_MODES),
     ("recue", "annulee"): (("client", "caissier"), TOUS_MODES),
 }
 
 STATUTS_FR = {"recue": "reçue", "en_preparation": "en préparation", "prete": "prête", "servie": "servie",
-              "en_route": "en route", "livree": "livrée", "echec": "en échec", "annulee": "annulée",
-              "remboursee": "remboursée"}
-MODES_FR = {"sur_place": "sur place", "a_emporter": "à emporter", "livraison": "livraison"}
+              "annulee": "annulée", "remboursee": "remboursée"}
+MODES_FR = {"sur_place": "sur place", "a_emporter": "à emporter"}
 
 
-def change_status(cur, order_id: int, new_status: str, actor: dict, motif: str | None = None) -> dict:
+def change_status(cur, order_id: int, new_status: str, actor: dict) -> dict:
     """Passe la commande `order_id` à `new_status` au nom de `actor` ({"id": ..., "role": ...}).
 
     Renvoie {id, numero, mode, ancien_statut, statut, paiement_statut}.
@@ -45,7 +39,7 @@ def change_status(cur, order_id: int, new_status: str, actor: dict, motif: str |
         raise HTTPException(403, "Accès refusé pour votre rôle")
 
     # FOR UPDATE : deux clics (ou deux écrans) en même temps ne peuvent pas appliquer le même passage deux fois.
-    cur.execute("""SELECT id, numero, mode::text AS mode, statut::text AS statut, paiement_statut::text AS paiement_statut, livreur_id
+    cur.execute("""SELECT id, numero, mode::text AS mode, statut::text AS statut, paiement_statut::text AS paiement_statut
                    FROM commandes WHERE id = %s FOR UPDATE""", (order_id,))
     o = cur.fetchone()
     if not o:
@@ -62,16 +56,8 @@ def change_status(cur, order_id: int, new_status: str, actor: dict, motif: str |
         raise HTTPException(403, "Accès refusé pour votre rôle")
     if o["mode"] not in modes:
         raise HTTPException(409, f"Cette étape ne s'applique pas à une commande en mode « {MODES_FR[o['mode']]} »")
-    if actor["role"] == "livreur" and o["livreur_id"] != actor["id"]:
-        raise HTTPException(403, "Cette livraison ne vous est pas assignée")
 
     sets, vals = ["statut = %s"], [new_status]
-    if new_status == "echec":
-        motif = (motif or "").strip()
-        if not motif:
-            raise HTTPException(422, "Indiquez le motif de l'échec")
-        sets.append("motif_echec = %s")
-        vals.append(motif)
     if new_status == "annulee" and o["paiement_statut"] == "paye":
         sets.append("paiement_statut = 'rembourse'")  # payée en ligne -> remboursée
 

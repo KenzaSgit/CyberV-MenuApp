@@ -1,10 +1,9 @@
-import os
 from contextlib import asynccontextmanager
 import psycopg2
 from fastapi import FastAPI, Response, status
 from fastapi.staticfiles import StaticFiles
 from app import config
-from app.routers import admin, auth, caisse, commandes, cuisine, dispatch, livraison, public, qr, salle, suivi, ws
+from app.routers import admin, auth, caisse, commandes, cuisine, public, qr, salle, suivi, ws
 from app.seed import bootstrap
 
 
@@ -24,11 +23,14 @@ app = FastAPI(title="CyberV Yummy API", lifespan=lifespan)
 # Check whether both the API and PostgreSQL are available.
 @app.get("/health")
 def health_check(response: Response):
-    db_url = os.getenv("DATABASE_URL", "postgresql://yummy_user:yummy_password@db:5432/yummy_db")
     try:
-        conn = psycopg2.connect(db_url)
+        from app.db import dsn
+        conn = psycopg2.connect(dsn())
         conn.close()
         return {"status": "OK", "database": "connected"}
+    except RuntimeError as e:  # DATABASE_URL not set
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"status": "ERROR", "database": str(e)}
     except Exception as e:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"status": "ERROR", "database": str(e)}
@@ -41,8 +43,6 @@ ROUTERS = (
     cuisine.router,    # F2  écran cuisine
     salle.router,      # F3  écran salle
     caisse.router,     # F4  caisse
-    dispatch.router,   # F5  affectation des livraisons (page de la caisse)
-    livraison.router,  # F6  écran livreur
     qr.router,         # F11 QR codes des tables
 )
 for r in ROUTERS:

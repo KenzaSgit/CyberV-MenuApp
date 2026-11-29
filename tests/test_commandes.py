@@ -24,7 +24,7 @@ def order(c, p, **kw):
 
 def test_options(anon):
     o = anon.get("/api/options-commande").json()
-    assert o["frais_livraison"] == 200 and 1 in o["tables"]
+    assert 1 in o["tables"]
 
 
 def test_dine_in_order_and_manager_receives_it(plat, anon):
@@ -42,12 +42,12 @@ def test_dine_in_order_and_manager_receives_it(plat, anon):
     assert d["numero"] in {x["numero"] for x in g.get(f"/api/admin/commandes?statut=toutes&q={d['numero']}").json()}
 
 
-def test_delivery_fee_and_card_payment_is_simulated(plat, anon):
+def test_takeaway_and_card_payment_is_simulated(plat, anon):
     _, p = plat
     c = anon
-    d = order(c, p, mode="livraison", table_numero=None, client_nom="Sara", client_telephone="0550 12 34 56",
-              adresse_livraison="12 rue des Roses", paiement_mode="en_ligne").json()
-    assert d["frais_livraison"] == 200 and d["total"] == 1200 and d["paiement_statut"] == "paye"
+    d = order(c, p, mode="a_emporter", table_numero=None, client_nom="Sara", client_telephone="0550 12 34 56",
+              paiement_mode="en_ligne").json()
+    assert d["total"] == 1000 and d["paiement_statut"] == "paye"
     with cursor() as cur:  # aucune donnée de carte dans la base : seules ces colonnes existent
         cur.execute("SELECT column_name FROM information_schema.columns WHERE table_name = 'commandes'")
         assert not [r for r in cur.fetchall() if "carte" in r["column_name"] or "cvc" in r["column_name"]]
@@ -59,7 +59,6 @@ def test_validation_rules(plat, anon):
     assert order(c, p, table_numero=None).status_code == 422                                   # table obligatoire
     assert order(c, p, table_numero=999).status_code == 422                                    # table inconnue
     assert order(c, p, mode="a_emporter", table_numero=None).status_code == 422                # nom + téléphone
-    assert order(c, p, mode="livraison", table_numero=None, client_nom="A", client_telephone="0550123456").status_code == 422  # adresse
     assert order(c, p, mode="a_emporter", table_numero=None, client_nom="A", client_telephone="abc").status_code == 422
     assert c.post("/api/commandes", json={"mode": "sur_place", "table_numero": 1, "lignes": []}).status_code == 422
     assert c.post("/api/commandes", json={"mode": "sur_place", "table_numero": 1, "lignes": [{"plat_id": p["id"], "quantite": 0}]}).status_code == 422

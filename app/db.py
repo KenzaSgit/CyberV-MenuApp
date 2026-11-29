@@ -5,7 +5,14 @@ from psycopg2.extras import RealDictCursor
 
 
 def dsn() -> str:
-    return os.getenv("DATABASE_URL", "postgresql://yummy_user:yummy_password@db:5432/yummy_db")
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        raise RuntimeError(
+            "DATABASE_URL is not set. "
+            "Add it to your .env file, e.g.: "
+            "DATABASE_URL=postgresql://user:password@db:5432/dbname"
+        )
+    return url
 
 
 @contextmanager

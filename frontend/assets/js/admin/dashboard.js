@@ -9,7 +9,6 @@ const filters = {
 const MODES = {
     sur_place: 'Sur place',
     a_emporter: 'À emporter',
-    livraison: 'Livraison',
 };
 
 const STATUSES = {
@@ -17,9 +16,6 @@ const STATUSES = {
     en_preparation: 'En préparation',
     prete: 'Prête',
     servie: 'Servie',
-    en_route: 'En route',
-    livree: 'Livrée',
-    echec: 'Échec',
     annulee: 'Annulée',
     remboursee: 'Remboursée',
 };
