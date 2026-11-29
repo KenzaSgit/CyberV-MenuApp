@@ -8,6 +8,7 @@ from app.security import hash_password, verify_password
 
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
 
+
 def test_password_hash_roundtrip():
     h = hash_password("abc12345")
     assert verify_password("abc12345", h) and not verify_password("autre", h)
