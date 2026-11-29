@@ -1,0 +1,1537 @@
+{
+  "components": {
+    "schemas": {
+      "CategorieIn": {
+        "properties": {
+          "nom": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Nom",
+            "type": "string"
+          },
+          "ordre": {
+            "default": 0,
+            "title": "Ordre",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nom"
+        ],
+        "title": "CategorieIn",
+        "type": "object"
+      },
+      "CommandeIn": {
+        "properties": {
+          "client_nom": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Nom"
+          },
+          "client_telephone": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Telephone"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneIn"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Lignes",
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "sur_place",
+              "a_emporter"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "paiement_mode": {
+            "default": "especes",
+            "enum": [
+              "especes",
+              "en_ligne"
+            ],
+            "title": "Paiement Mode",
+            "type": "string"
+          },
+          "table_numero": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table Numero"
+          }
+        },
+        "required": [
+          "mode",
+          "lignes"
+        ],
+        "title": "CommandeIn",
+        "type": "object"
+      },
+      "Dispo": {
+        "properties": {
+          "disponible": {
+            "title": "Disponible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "disponible"
+        ],
+        "title": "Dispo",
+        "type": "object"
+      },
+      "EmployeIn": {
+        "properties": {
+          "email": {
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Email",
+            "type": "string"
+          },
+          "mot_de_passe": {
+            "minLength": 8,
+            "title": "Mot De Passe",
+            "type": "string"
+          },
+          "nom": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Nom",
+            "type": "string"
+          },
+          "prenom": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Prenom",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "serveur",
+              "cuisinier",
+              "caissier",
+              "gerant"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "telephone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone"
+          }
+        },
+        "required": [
+          "nom",
+          "prenom",
+          "email",
+          "mot_de_passe",
+          "role"
+        ],
+        "title": "EmployeIn",
+        "type": "object"
+      },
+      "EmployeUpdate": {
+        "properties": {
+          "actif": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actif"
+          },
+          "mot_de_passe": {
+            "anyOf": [
+              {
+                "minLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mot De Passe"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "serveur",
+                  "cuisinier",
+                  "caissier",
+                  "gerant"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "title": "EmployeUpdate",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LigneIn": {
+        "properties": {
+          "commentaire": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commentaire"
+          },
+          "plat_id": {
+            "title": "Plat Id",
+            "type": "integer"
+          },
+          "quantite": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Quantite",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plat_id",
+          "quantite"
+        ],
+        "title": "LigneIn",
+        "type": "object"
+      },
+      "Login": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "mot_de_passe": {
+            "title": "Mot De Passe",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "mot_de_passe"
+        ],
+        "title": "Login",
+        "type": "object"
+      },
+      "PlatIn": {
+        "properties": {
+          "categorie_id": {
+            "title": "Categorie Id",
+            "type": "integer"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "disponible": {
+            "default": true,
+            "title": "Disponible",
+            "type": "boolean"
+          },
+          "nom": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Nom",
+            "type": "string"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          },
+          "prix": {
+            "minimum": 0.0,
+            "title": "Prix",
+            "type": "number"
+          },
+          "temps_preparation": {
+            "default": 10,
+            "minimum": 0.0,
+            "title": "Temps Preparation",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "categorie_id",
+          "nom",
+          "prix"
+        ],
+        "title": "PlatIn",
+        "type": "object"
+      },
+      "StatusPayload": {
+        "properties": {
+          "statut": {
+            "title": "Statut",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statut"
+        ],
+        "title": "StatusPayload",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "CyberV Yummy API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/admin/categories": {
+      "get": {
+        "operationId": "list_categories_api_admin_categories_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Categories",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "create_categorie_api_admin_categories_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategorieIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Categorie",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/categories/{cid}": {
+      "delete": {
+        "operationId": "delete_categorie_api_admin_categories__cid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Categorie",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "update_categorie_api_admin_categories__cid__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategorieIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Categorie",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/commandes": {
+      "get": {
+        "operationId": "list_commandes_api_admin_commandes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "statut",
+            "required": false,
+            "schema": {
+              "default": "encours",
+              "enum": [
+                "encours",
+                "terminees",
+                "annulees",
+                "toutes"
+              ],
+              "title": "Statut",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 300,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Commandes",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/commandes/resume": {
+      "get": {
+        "description": "Léger, interrogé en continu par le menu latéral : badge + détection des nouvelles commandes.",
+        "operationId": "resume_commandes_api_admin_commandes_resume_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Resume Commandes",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/commandes/{cid}/annuler": {
+      "post": {
+        "operationId": "annuler_commande_api_admin_commandes__cid__annuler_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Annuler Commande",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/employes": {
+      "get": {
+        "operationId": "list_employes_api_admin_employes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Employes",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "create_employe_api_admin_employes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Employe",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/employes/{eid}": {
+      "patch": {
+        "operationId": "update_employe_api_admin_employes__eid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "eid",
+            "required": true,
+            "schema": {
+              "title": "Eid",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Employe",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/plats": {
+      "get": {
+        "operationId": "list_plats_api_admin_plats_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "archives",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Archives",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Plats",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "create_plat_api_admin_plats_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Plat",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/plats/{pid}": {
+      "delete": {
+        "operationId": "delete_plat_api_admin_plats__pid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Plat",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "update_plat_api_admin_plats__pid__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Plat",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/plats/{pid}/archiver": {
+      "post": {
+        "operationId": "archiver_api_admin_plats__pid__archiver_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archiver",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/plats/{pid}/restaurer": {
+      "post": {
+        "operationId": "restaurer_api_admin_plats__pid__restaurer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restaurer",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/stats": {
+      "get": {
+        "operationId": "stats_api_admin_stats_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "day",
+              "enum": [
+                "day",
+                "week",
+                "month",
+                "year"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stats",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/upload": {
+      "post": {
+        "operationId": "upload_api_admin_upload_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Upload",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "login_api_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "logout_api_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "operationId": "me_api_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/commandes": {
+      "post": {
+        "operationId": "creer_commande_api_commandes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommandeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Creer Commande",
+        "tags": [
+          "commandes"
+        ]
+      }
+    },
+    "/api/commandes/suivi/{token}": {
+      "get": {
+        "operationId": "suivi_api_commandes_suivi__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suivi",
+        "tags": [
+          "commandes"
+        ]
+      }
+    },
+    "/api/cuisine/commandes": {
+      "get": {
+        "description": "Liste les commandes actives (reçues et en préparation), les plus anciennes en premier.",
+        "operationId": "list_kitchen_orders_api_cuisine_commandes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Kitchen Orders",
+        "tags": [
+          "cuisine"
+        ]
+      }
+    },
+    "/api/cuisine/commandes/{order_id}/statut": {
+      "post": {
+        "description": "Fait passer une commande de reçue -> en_preparation -> prete.",
+        "operationId": "update_kitchen_status_api_cuisine_commandes__order_id__statut_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Kitchen Status",
+        "tags": [
+          "cuisine"
+        ]
+      }
+    },
+    "/api/menu": {
+      "get": {
+        "description": "Menu client : catégories et plats non archivés (les plats indisponibles sont renvoyés pour être grisés).",
+        "operationId": "menu_api_menu_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Menu",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/options-commande": {
+      "get": {
+        "operationId": "options_api_options_commande_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Options",
+        "tags": [
+          "commandes"
+        ]
+      }
+    },
+    "/api/staff/plats/{pid}/disponibilite": {
+      "patch": {
+        "description": "Case à cocher : décochée = plat grisé et non commandable côté client.",
+        "operationId": "set_disponibilite_api_staff_plats__pid__disponibilite_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Dispo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Disponibilite",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/api/suivi/{token}/annuler": {
+      "post": {
+        "description": "Cancel an order through its private tracking token, as an anonymous client.",
+        "operationId": "annuler_commande_client_api_suivi__token__annuler_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Annuler Commande Client",
+        "tags": [
+          "suivi"
+        ]
+      }
+    },
+    "/api/suivi/{token}/temps-attente": {
+      "get": {
+        "description": "Expose the estimate only after the kitchen moves the order to preparation.",
+        "operationId": "obtenir_temps_attente_api_suivi__token__temps_attente_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obtenir Temps Attente",
+        "tags": [
+          "suivi"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Check"
+      }
+    },
+    "/ws-test": {
+      "get": {
+        "operationId": "ws_test_page_ws_test_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ws Test Page"
+      }
+    }
+  }
+}

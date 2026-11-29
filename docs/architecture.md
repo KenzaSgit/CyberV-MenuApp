@@ -280,3 +280,15 @@ S'exécute après `publish`, uniquement sur un push sur `main`. Sur le runner Gi
 ## 9. Mise à jour de ce document
 
 Ce document reflète le dépôt au moment de son écriture. À mettre à jour lorsque les routeurs `salle`, `caisse` et `qr` sont implémentés, lorsque l'observabilité (`/health`, `/metrics`) est fusionnée, ou lorsque le workflow CI change.
+
+### Régénérer `docs/openapi.json`
+
+Le fichier `docs/openapi.json` est généré à partir de l'application, jamais écrit à la main. Après toute modification de l'API (route ajoutée, retirée ou modifiée), depuis la racine du projet :
+
+```bash
+source .venv/bin/activate          # après : pip install -r requirements.txt
+PYTHONPATH=. python scripts/export_openapi.py
+git diff docs/openapi.json         # vérifier que seules les routes attendues changent
+```
+
+Les routes de la documentation interactive (`/docs`, `/openapi.json`) sont servies par l'application en cours d'exécution ; le WebSocket `/ws` n'apparaît pas dans le schéma OpenAPI.
