@@ -1,5 +1,8 @@
 """Routes for creating customer orders and retrieving them with a tracking token."""
-import os, re, time, uuid
+import os
+import re
+import time
+import uuid
 from collections import defaultdict
 from decimal import Decimal
 from typing import Literal, Optional
@@ -57,10 +60,10 @@ def creer_commande(b: CommandeIn, request: Request):
         if not PHONE.match(tel):
             raise HTTPException(422, "Numéro de téléphone invalide")
     qty, comment = defaultdict(int), {}
-    for l in b.lignes:  # un même plat ajouté deux fois est regroupé
-        qty[l.plat_id] += l.quantite
-        if l.commentaire and l.commentaire.strip():
-            comment.setdefault(l.plat_id, l.commentaire.strip())
+    for ligne in b.lignes:  # un même plat ajouté deux fois est regroupé
+        qty[ligne.plat_id] += ligne.quantite
+        if ligne.commentaire and ligne.commentaire.strip():
+            comment.setdefault(ligne.plat_id, ligne.commentaire.strip())
     if any(q > 20 for q in qty.values()):
         raise HTTPException(422, "20 portions maximum par plat")
     try:
@@ -111,6 +114,7 @@ def suivi(token: str):
         c = cur.fetchone()
         if not c:
             raise HTTPException(404, "Commande introuvable")
-        cur.execute("SELECT nom_plat AS nom, quantite, total_ligne::float AS total, commentaire FROM lignes_commande WHERE commande_id = %s ORDER BY id", (c.pop("id"),))
+        cur.execute("SELECT nom_plat AS nom, quantite, total_ligne::float AS total, commentaire "
+                    "FROM lignes_commande WHERE commande_id = %s ORDER BY id", (c.pop("id"),))
         c["lignes"] = cur.fetchall()
     return c

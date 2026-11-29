@@ -41,6 +41,7 @@ def test_several_pings_on_same_connection(client):
             with deadline():
                 assert ws.receive_text() == "pong"
 
+
 @pytest.mark.xfail(
     raises=CancelledError,
     strict=False,
@@ -52,6 +53,7 @@ def test_other_message_is_published_and_relayed_back(client):
     with client.websocket_connect("/ws") as ws:
         ws.send_text(msg)  # le serveur le publie dans Redis, puis le relaie aux abonnés
         assert receive_until(ws, msg) == msg
+
 
 @pytest.mark.xfail(
     raises=CancelledError,

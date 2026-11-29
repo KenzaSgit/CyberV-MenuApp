@@ -11,7 +11,7 @@ REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")  # même défaut qu
 
 @contextmanager
 def deadline(seconds=5):
-    
+
     def on_alarm(signum, frame):
         raise TimeoutError(f"Aucun message reçu en {seconds} s")
 
@@ -25,7 +25,7 @@ def deadline(seconds=5):
 
 
 def receive_until(ws, expected, seconds=5):
-    
+
     with deadline(seconds):
         while True:
             msg = ws.receive_text()

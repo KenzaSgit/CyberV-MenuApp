@@ -1,5 +1,8 @@
 """Données de départ : compte gérant (depuis .env) et, en démo, employés + commandes pour les statistiques."""
-import json, os, random, secrets
+import json
+import os
+import random
+import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from app import config

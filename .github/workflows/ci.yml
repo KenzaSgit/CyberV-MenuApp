@@ -72,9 +72,12 @@ jobs:
         run: |
           python -c "import os, redis; r = redis.from_url(os.environ['REDIS_URL']); assert r.ping(); print('Redis OK')"
 
-      - name: Run Python tests
+      - name: Lint (flake8)
+        run: flake8 .
+
+      - name: Run Python tests with coverage
         run: |
-          python -m pytest
+          python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=80
 
       - name: Validate Nginx configuration (nginx -t)
         run: |

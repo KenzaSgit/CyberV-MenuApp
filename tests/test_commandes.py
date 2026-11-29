@@ -4,7 +4,6 @@ import uuid
 import pytest
 
 from app.db import cursor
-from app.routers import commandes as cmd_module
 
 NOTE = "ZZ_TEST_note"  # le préfixe ZZ_TEST_ permet le nettoyage automatique (tests/conftest.py)
 
@@ -78,8 +77,9 @@ def test_unavailable_and_archived_dishes_are_refused(plat, anon):
 
 def test_prices_come_from_database_not_from_client(plat, anon):
     _, p = plat
-    r = anon.post("/api/commandes", json={"mode": "sur_place", "table_numero": 1, "note": NOTE, "prix": 1, "total": 1,
-                                                      "lignes": [{"plat_id": p["id"], "quantite": 1, "prix": 1}]})
+    body = {"mode": "sur_place", "table_numero": 1, "note": NOTE, "prix": 1, "total": 1,
+            "lignes": [{"plat_id": p["id"], "quantite": 1, "prix": 1}]}
+    r = anon.post("/api/commandes", json=body)
     assert r.status_code == 201 and r.json()["total"] == 500
 
 

@@ -288,7 +288,8 @@ def stats(period: Literal["day", "week", "month", "year"] = "day", date: Optiona
         serie = [{"label": r["label"], "commandes": r["commandes"], "ca": r["ca"]} for r in cur.fetchall()]
         cur.execute("SELECT count(*)::int AS n FROM commandes WHERE statut IN ('recue','en_preparation','prete')")
         en_cours = cur.fetchone()["n"]
-        cur.execute("SELECT numero, mode::text AS mode, statut::text AS statut, total::float AS total, created_at FROM commandes ORDER BY created_at DESC LIMIT 6")
+        cur.execute("SELECT numero, mode::text AS mode, statut::text AS statut, total::float AS total, created_at "
+                    "FROM commandes ORDER BY created_at DESC LIMIT 6")
         recentes = cur.fetchall()
     total_cmd = k["commandes"] + k["annulees"]
     return {
@@ -337,7 +338,7 @@ def resume_commandes():
     return {**r, "derniere_numero": last["numero"] if last else None}
 
 
-#this should be taken off as well as the whole live orders logic
+# this should be taken off as well as the whole live orders logic
 @router.post("/commandes/{cid}/annuler")
 def annuler_commande(cid: int, user=Depends(require_role("gerant"))):
     with cursor() as cur:
