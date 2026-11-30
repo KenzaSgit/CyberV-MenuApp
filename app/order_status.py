@@ -1,17 +1,25 @@
+
 """Centralizes order status changes and validates them before updating the database.
 
 Kitchen, dining room, cashier, and customer actions should call
-`change_status`; they should not update the `commandes` table directly.
+change_status; they should not update the commandes table directly.
 """
+
+import logging
 
 import psycopg2.errors as pgerr
 from fastapi import HTTPException
+
+
+logger = logging.getLogger(__name__)
+
 
 # Anonymous callers represent a customer canceling through a tracking link.
 # Routers must look up the order using its `suivi_token` before calling this code.
 CLIENT = {"id": None, "role": "client"}
 
 TOUS_MODES = ("sur_place", "a_emporter")
+
 
 # Maps (current status, next status) to the roles and order modes that allow the change.
 TRANSITIONS = {
@@ -21,54 +29,146 @@ TRANSITIONS = {
     ("recue", "annulee"): (("client", "caissier"), TOUS_MODES),
 }
 
-STATUTS_FR = {"recue": "reçue", "en_preparation": "en préparation", "prete": "prête", "servie": "servie",
-              "annulee": "annulée", "remboursee": "remboursée"}
-MODES_FR = {"sur_place": "sur place", "a_emporter": "à emporter"}
+STATUTS_FR = {
+    "recue": "reçue",
+    "en_preparation": "en préparation",
+    "prete": "prête",
+    "servie": "servie",
+    "annulee": "annulée",
+    "remboursee": "remboursée",
+}
+
+MODES_FR = {
+    "sur_place": "sur place",
+    "a_emporter": "à emporter",
+}
 
 
 def change_status(cur, order_id: int, new_status: str, actor: dict) -> dict:
-    """Passe la commande `order_id` à `new_status` au nom de `actor` ({"id": ..., "role": ...}).
+    """Change an order's status on behalf of an actor.
 
-    Renvoie {id, numero, mode, ancien_statut, statut, paiement_statut}.
-    Annuler une commande payée en ligne la marque aussi « remboursée » (paiement_statut).
+    Returns:
+        {
+            id,
+            numero,
+            mode,
+            ancien_statut,
+            statut,
+            paiement_statut
+        }
+
+    Cancelling an online-paid order also marks its payment as refunded.
     """
-    if new_status not in {cible for _, cible in TRANSITIONS}:
+
+    if new_status not in {target for _, target in TRANSITIONS}:
         raise HTTPException(422, "Statut demandé invalide")
-    roles_vers_cible = {r for (_, cible), (roles, _) in TRANSITIONS.items() if cible == new_status for r in roles}
-    if actor["role"] not in roles_vers_cible:  # avant toute lecture : un rôle non autorisé n'apprend rien sur la commande
+
+    roles_vers_cible = {
+        role
+        for (_, target), (roles, _) in TRANSITIONS.items()
+        if target == new_status
+        for role in roles
+    }
+
+    # Check authorization before reading the order.
+    if actor["role"] not in roles_vers_cible:
         raise HTTPException(403, "Accès refusé pour votre rôle")
 
-    # FOR UPDATE : deux clics (ou deux écrans) en même temps ne peuvent pas appliquer le même passage deux fois.
-    cur.execute("""SELECT id, numero, mode::text AS mode, statut::text AS statut, paiement_statut::text AS paiement_statut
-                   FROM commandes WHERE id = %s FOR UPDATE""", (order_id,))
-    o = cur.fetchone()
-    if not o:
+    # FOR UPDATE prevents simultaneous requests from applying the same transition twice.
+    cur.execute(
+        """
+        SELECT
+            id,
+            numero,
+            mode::text AS mode,
+            statut::text AS statut,
+            paiement_statut::text AS paiement_statut
+        FROM commandes
+        WHERE id = %s
+        FOR UPDATE
+        """,
+        (order_id,),
+    )
+
+    order = cur.fetchone()
+
+    if not order:
         raise HTTPException(404, "Commande introuvable")
 
-    regle = TRANSITIONS.get((o["statut"], new_status))
-    if regle is None:
+    rule = TRANSITIONS.get((order["statut"], new_status))
+
+    if rule is None:
         if new_status == "annulee":
-            raise HTTPException(409, "Seules les commandes « reçues » peuvent être annulées")
-        raise HTTPException(409, f"Changement impossible : la commande est {STATUTS_FR[o['statut']]}, "
-                                 f"elle ne peut pas passer à « {STATUTS_FR[new_status]} »")
-    roles, modes = regle
+            raise HTTPException(
+                409,
+                "Seules les commandes « reçues » peuvent être annulées",
+            )
+
+        raise HTTPException(
+            409,
+            f"Changement impossible : la commande est "
+            f"{STATUTS_FR[order['statut']]}, "
+            f"elle ne peut pas passer à « {STATUTS_FR[new_status]} »",
+        )
+
+    roles, modes = rule
+
     if actor["role"] not in roles:
         raise HTTPException(403, "Accès refusé pour votre rôle")
-    if o["mode"] not in modes:
-        raise HTTPException(409, f"Cette étape ne s'applique pas à une commande en mode « {MODES_FR[o['mode']]} »")
 
-    sets, vals = ["statut = %s"], [new_status]
-    if new_status == "annulee" and o["paiement_statut"] == "paye":
-        sets.append("paiement_statut = 'rembourse'")  # payée en ligne -> remboursée
+    if order["mode"] not in modes:
+        raise HTTPException(
+            409,
+            f"Cette étape ne s'applique pas à une commande en mode "
+            f"« {MODES_FR[order['mode']]} »",
+        )
 
-    # Qui a fait le changement : lu par le trigger SQL (is_local = true : valable pour cette transaction seulement).
-    cur.execute("SELECT set_config('app.employe_id', %s, true)", ("" if actor.get("id") is None else str(actor["id"]),))
+    sets = ["statut = %s"]
+    values = [new_status]
+
+    # Online payment is refunded when an eligible order is cancelled.
+    if new_status == "annulee" and order["paiement_statut"] == "paye":
+        sets.append("paiement_statut = 'rembourse'")
+
+    # The SQL trigger reads the actor ID for this transaction.
+    cur.execute(
+        "SELECT set_config('app.employe_id', %s, true)",
+        ("" if actor.get("id") is None else str(actor["id"]),),
+    )
+
     try:
-        cur.execute(f"""UPDATE commandes SET {', '.join(sets)} WHERE id = %s
-                        RETURNING id, numero, mode::text AS mode, statut::text AS statut, paiement_statut::text AS paiement_statut""",
-                    (*vals, order_id))
-    except pgerr.RaiseException as e:  # dernier filet : les règles du trigger SQL
-        raise HTTPException(409, e.diag.message_primary or "Changement refusé")
+        cur.execute(
+            f"""
+            UPDATE commandes
+            SET {', '.join(sets)}
+            WHERE id = %s
+            RETURNING
+                id,
+                numero,
+                mode::text AS mode,
+                statut::text AS statut,
+                paiement_statut::text AS paiement_statut
+            """,
+            (*values, order_id),
+        )
+
+    except pgerr.RaiseException as e:
+        raise HTTPException(
+            409,
+            e.diag.message_primary or "Changement refusé",
+        )
+
     row = cur.fetchone()
-    row["ancien_statut"] = o["statut"]
+    row["ancien_statut"] = order["statut"]
+
+    # Log the transition without exposing internal employee identifiers.
+    logger.info(
+        "Order status changed order_id=%s old_status=%s "
+        "new_status=%s actor_role=%s",
+        row["id"],
+        order["statut"],
+        new_status,
+        actor.get("role"),
+    )
+
     return row
