@@ -56,15 +56,9 @@ def test_metrics_count_active_orders_and_orders_today(make_order):
 
     metrics = response.json()
 
-    assert (
-        metrics["orders_in_progress"]
-        == baseline["orders_in_progress"] + 2
-    )
+    assert metrics["orders_in_progress"] == baseline["orders_in_progress"] + 2
 
-    assert (
-        metrics["orders_today"]
-        == baseline["orders_today"] + 3
-    )
+    assert metrics["orders_today"] == baseline["orders_today"] + 3
 
 
 def test_metrics_request_count_and_average_response_time(monkeypatch):

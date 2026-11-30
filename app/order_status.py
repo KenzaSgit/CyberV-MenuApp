@@ -161,15 +161,14 @@ def change_status(cur, order_id: int, new_status: str, actor: dict) -> dict:
     row = cur.fetchone()
     row["ancien_statut"] = order["statut"]
 
-    # Log successful status transitions without exposing customer information.
+    # Log the transition without exposing internal employee identifiers.
     logger.info(
         "Order status changed order_id=%s old_status=%s "
-        "new_status=%s actor_role=%s actor_id=%s",
+        "new_status=%s actor_role=%s",
         row["id"],
         order["statut"],
         new_status,
         actor.get("role"),
-        actor.get("id"),
     )
 
     return row
