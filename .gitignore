@@ -224,3 +224,6 @@ __marimo__/
 uploads/
 backups/
 docker-compose.override.yml
+
+# Preuve du test de restauration (à versionner malgré *.log)
+!docs/restore-test.log
