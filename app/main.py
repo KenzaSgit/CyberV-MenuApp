@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 import psycopg2
 from fastapi import FastAPI, Response, status
@@ -17,6 +18,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
+logger = logging.getLogger(__name__)
 app = FastAPI(title="CyberV Yummy API", lifespan=lifespan)
 
 
@@ -28,12 +30,11 @@ def health_check(response: Response):
         conn = psycopg2.connect(dsn())
         conn.close()
         return {"status": "OK", "database": "connected"}
-    except RuntimeError as e:  # DATABASE_URL not set
+    except Exception:  # includes a missing DATABASE_URL
+        # The error text can contain the host, user or database name: it stays in the server logs and is never sent to the client.
+        logger.exception("Health check: database connection failed")
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return {"status": "ERROR", "database": str(e)}
-    except Exception as e:
-        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return {"status": "ERROR", "database": str(e)}
+        return {"status": "ERROR", "database": "unavailable"}
 
 
 # Central router registration. Discuss any router change with the team before editing this section.
