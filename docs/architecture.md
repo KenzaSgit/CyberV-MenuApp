@@ -48,7 +48,7 @@ Deux volumes Docker persistent les données : `postgres_data` (base) et `uploads
 
 | Fichier | Rôle |
 |---|---|
-| `main.py` | Crée l'application, enregistre les routeurs, monte `/uploads` et le site statique (en dernier), expose `/health`. Au démarrage, appelle `bootstrap()` (compte gérant, données de démonstration) ; une erreur de base n'empêche pas le démarrage. |
+| `main.py` | Crée l'application, enregistre les routeurs, monte `/uploads` et le site statique (en dernier), expose `/health` et `/metrics`, et contient le middleware qui journalise et compte les requêtes HTTP. Au démarrage, appelle `bootstrap()` (compte gérant, données de démonstration) ; une erreur de base n'empêche pas le démarrage. |
 | `config.py` | `SECRET_KEY` (aléatoire avec avertissement si absente), fuseau horaire, dossier des photos, nom et durée du cookie de session. |
 | `db.py` | `dsn()` lit `DATABASE_URL` (erreur si absente). `cursor()` ouvre une connexion par appel, avec une transaction : commit si tout va bien, rollback sinon. Il n'y a pas de pool de connexions. |
 | `security.py` | Hachage des mots de passe, jetons de session signés, dépendance `require_role(...)`. |
@@ -67,6 +67,7 @@ Deux volumes Docker persistent les données : `postgres_data` (base) et `uploads
 | `admin` | `/api/admin` | rôle `gerant` | Catégories, plats, photos, employés, statistiques, commandes. |
 | `admin.staff` | `/api/staff` | `gerant` et `cuisinier` | Disponibilité d'un plat. |
 | `ws` | `/ws`, `/ws-test` | public | WebSocket et page de test. |
+| (dans `main.py`) | `/health`, `/metrics` | public | Supervision (voir « Observabilité » ci-dessous). |
 | `salle`, `caisse`, `qr` | — | — | **Fichiers vides**, pas encore implémentés. |
 
 La liste complète et exacte des routes est dans [`openapi.json`](openapi.json).
@@ -87,6 +88,15 @@ Les routeurs utilisent `psycopg2` avec des requêtes SQL paramétrées, sans ORM
 
 * `GET /ws` (WebSocket) : à la connexion, le serveur s'abonne au canal Redis `ws:broadcast`. Un message `ping` reçoit la réponse `pong` ; tout autre message est publié sur le canal et diffusé à tous les clients connectés.
 * **Limite actuelle :** aucun routeur métier ne publie sur ce canal. Les changements de statut ne sont donc pas poussés par WebSocket : l'écran cuisine interroge `/api/cuisine/commandes` toutes les 10 secondes, et la liste des commandes du gérant toutes les 5 secondes.
+
+### Observabilité
+
+* **`GET /health`** teste PostgreSQL (délai de 3 s) et Redis (délai de 2 s) séparément. Réponse `200` `{"status":"OK","database":"connected","redis":"connected"}`, ou `503` avec `"status":"ERROR"` et `"unavailable"` pour le service en échec. Aucun détail technique n'est renvoyé au client ; l'exception est écrite dans les logs.
+* **`GET /metrics`** renvoie `orders_in_progress` (commandes `recue` ou `en_preparation`), `orders_today` (commandes créées aujourd'hui dans le fuseau du restaurant), `request_count` et `average_response_time_ms`. Les deux derniers compteurs sont gardés en mémoire dans le processus : ils repartent de zéro au redémarrage et ne sont pas partagés entre plusieurs processus.
+* **Middleware HTTP** (`request_logging_middleware`) : mesure chaque requête, alimente ces compteurs et écrit un message de log (module `logging`, niveau INFO) avec la méthode, le chemin, le code et la durée. Le chemin journalisé est le **modèle de route** (ex. `/api/suivi/{token}`), pour qu'un jeton de suivi n'apparaisse jamais dans les logs.
+* **Changements de statut** : `change_status` écrit un message de log avec l'identifiant de la commande, l'ancien et le nouveau statut et le rôle de l'acteur (pas l'identifiant de l'employé).
+
+Détails : `OBSERVABILITY.md`.
 
 ## 4. Architecture de la base de données
 
@@ -193,7 +203,7 @@ Le client voit un temps estimé une fois la commande `en_preparation`. Il est ca
 
 * Base `python:3.11-slim`. Les dépendances de production sont installées depuis `requirements.txt` avec un cache pip BuildKit, un délai de 300 s et 10 tentatives. Les outils de test sont dans `requirements-dev.txt`, hors de l'image.
 * L'application s'exécute avec un utilisateur **non-root** (`appuser`), propriétaire du dossier `/app/uploads`.
-* `HEALTHCHECK` toutes les 10 s : requête Python sur `http://localhost:8000/health`.
+* `HEALTHCHECK` toutes les 10 s : requête Python sur `http://localhost:8000/health`. Comme `/health` teste aussi Redis, le conteneur `app` est marqué `unhealthy` si Redis est injoignable (en production, Nginx attend que `app` soit `healthy` pour démarrer).
 * Commande : `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
 * `.dockerignore` exclut notamment `.git`, `.env`, `tests/`, `.github/`, `uploads/`, `*.md` et les fichiers `docker-compose*.yml`.
 
@@ -238,9 +248,10 @@ flowchart LR
 1. Démarre PostgreSQL 15 et Redis 7 comme services.
 2. Installe Python 3.11 avec cache pip, puis `requirements-dev.txt`.
 3. Charge `db/init.sql`, vérifie la connexion à Redis.
-4. Lance `pytest`.
-5. Valide Nginx avec `nginx -t`.
-6. **Sur les Pull Requests uniquement** : construit l'image Docker (sans la publier), avec cache GitHub Actions.
+4. Lance le lint `flake8 .` (configuration `.flake8` : lignes de 160 caractères maximum).
+5. Lance `pytest` avec la couverture : `--cov=app --cov-fail-under=80` (la CI échoue sous 80 %).
+6. Valide Nginx avec `nginx -t`.
+7. **Sur les Pull Requests uniquement** : construit l'image Docker (sans la publier), avec cache GitHub Actions.
 
 ### Job `publish`
 
@@ -270,16 +281,20 @@ S'exécute après `publish`, uniquement sur un push sur `main`. Sur le runner Gi
 | Photos | Taille limitée à 3 Mo, formats PNG, JPEG et WebP vérifiés par leur signature, nom de fichier aléatoire. |
 | Docker | Exécution de l'application en utilisateur non-root ; en production, seul Nginx est exposé. |
 | Branche `main` | Protégée : Pull Request et 1 approbation obligatoires, pas de force push. |
+| Analyse du code | CodeQL et Dependabot (`.github/dependabot.yml`, mises à jour hebdomadaires) ; politique de signalement dans `SECURITY.md`. |
+| CI | Job `test-and-validate` en permissions `contents: read`, lint `flake8` et seuil de couverture de 80 %. |
+| Supervision | `/health` ne renvoie aucun détail technique en cas d'erreur ; les jetons de suivi ne sont pas écrits dans les logs HTTP. |
 
 ### Limites connues
 
 * `docker-compose.prod.yml` fournit des valeurs par défaut de démonstration (mot de passe PostgreSQL, compte gérant) si elles ne sont pas définies dans l'environnement : elles doivent toujours être surchargées pour une vraie exploitation. `DEMO_DATA` y vaut `1` par défaut.
 * Il n'y a pas de TLS dans la stack, et le cookie de session n'a pas l'attribut `Secure`.
 * Si `SECRET_KEY` n'est pas définie, les sessions sont invalidées à chaque redémarrage.
+* `/health` et `/metrics` sont accessibles sans authentification (Nginx transmet toutes les routes à l'application) ; `/metrics` n'expose que des chiffres d'activité agrégés.
 
 ## 9. Mise à jour de ce document
 
-Ce document reflète le dépôt au moment de son écriture. À mettre à jour lorsque les routeurs `salle`, `caisse` et `qr` sont implémentés, lorsque l'observabilité (`/health`, `/metrics`) est fusionnée, ou lorsque le workflow CI change.
+Ce document reflète le dépôt au moment de son écriture. À mettre à jour lorsque les routeurs `salle`, `caisse` et `qr` sont implémentés, lorsqu'une route ou un statut change, ou lorsque le workflow CI change.
 
 ### Régénérer `docs/openapi.json`
 
