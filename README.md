@@ -170,11 +170,28 @@ Réponse attendue :
 ```
 HTTP/1.1 200 OK
 Server: nginx/1.27...
-{"status":"OK","database":"connected"}
+{"status":"OK","database":"connected","redis":"connected"}
 ```
 
-* `200` et `"database":"connected"` : FastAPI répond et PostgreSQL est joignable.
-* Si la base est injoignable, la route répond `503`.
+* `200` : FastAPI répond, PostgreSQL et Redis sont joignables (testés séparément).
+* Si l'un des deux est injoignable, la route répond `503` avec `"status":"ERROR"` et `"unavailable"` pour le service concerné. Aucun détail technique n'est renvoyé au client ; l'erreur est écrite dans les logs du serveur.
+
+### Métriques : `/metrics`
+
+```bash
+curl http://localhost:8080/metrics
+```
+
+Réponse (exemple) :
+
+```
+{"orders_in_progress":2,"orders_today":14,"request_count":183,"average_response_time_ms":11.42}
+```
+
+* `orders_in_progress` : commandes `recue` ou `en_preparation`.
+* `orders_today` : commandes créées aujourd'hui (fuseau du restaurant).
+* `request_count` et `average_response_time_ms` : compteurs du **processus en cours** ; ils repartent de zéro à chaque redémarrage.
+* Cette route n'est pas protégée par une authentification. Détails : [OBSERVABILITY.md](OBSERVABILITY.md).
 
 ## 7. Lancer l'application depuis Docker Hub
 
@@ -224,6 +241,8 @@ python -m pytest -q
 
 Remplacez `<POSTGRES_USER>`, `<POSTGRES_PASSWORD>` et `<POSTGRES_DB>` par les valeurs de votre `.env`. Pour un seul fichier : ajoutez `tests/test_auth_roles.py -v` à la fin de la commande.
 
+La CI lance aussi le lint (`flake8 .`, configuration dans `.flake8`) et exécute les tests avec la couverture : `python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=80`. Une couverture inférieure à 80 % fait échouer la CI.
+
 | Fichier | Contenu |
 |---|---|
 | `test_admin.py`, `test_commandes.py` | Interface gérant et commandes clients |
@@ -233,6 +252,7 @@ Remplacez `<POSTGRES_USER>`, `<POSTGRES_PASSWORD>` et `<POSTGRES_DB>` par les va
 | `test_suivi.py` | Suivi client, annulation, temps d'attente |
 | `test_cuisine.py`, `test_staff_pages.py` | Écran et API de la cuisine, pages du personnel |
 | `test_websocket.py`, `test_redis_websocket.py` | Route WebSocket `/ws` et relais Redis |
+| `test_health.py`, `test_observability.py` | `/health`, `/metrics`, journalisation HTTP et des changements de statut |
 | `test_helpers.py` | Fonctions utilitaires |
 
 Deux tests de `test_websocket.py` sont marqués `xfail` (échec connu du client de test à la fermeture de la connexion, non observé en conditions réelles).
@@ -254,7 +274,7 @@ Règles de l'équipe :
 1. **Aucun push direct sur `main`.** La branche est protégée : Pull Request obligatoire, 1 approbation, pas de force push.
 2. **Une branche par tâche**, nommée `feat/...`, `fix/...`, `ci/...` ou `docs/...`.
 3. **Commits conventionnels et petits** : `feat:`, `fix:`, `ci:`, `docs:`.
-4. **Pull Request** relue et approuvée par un coéquipier avant le merge.
+4. **Pull Request** relue et approuvée par un coéquipier avant le merge. Le modèle `.github/pull_request_template.md` est proposé automatiquement : indiquez le quoi, le pourquoi, l'issue liée (`Closes #n`) et cochez la checklist.
 
 ```bash
 git checkout main && git pull origin main
@@ -270,11 +290,17 @@ git push -u origin docs/ma-tache
 
 Le workflow `.github/workflows/ci.yml` se déclenche sur chaque Pull Request vers `main`, chaque push sur `main` et chaque tag `v*`. Il contient trois jobs :
 
-* **`test-and-validate`** (toujours) : démarre PostgreSQL et Redis comme services, charge `db/init.sql`, vérifie Redis, lance Pytest, valide Nginx (`nginx -t`), puis, sur les Pull Requests uniquement, construit l'image Docker (sans la publier).
+* **`test-and-validate`** (toujours) : démarre PostgreSQL et Redis comme services, charge `db/init.sql`, vérifie Redis, lance le lint (`flake8 .`), lance Pytest avec couverture (seuil minimal de 80 % sur `app/`), valide Nginx (`nginx -t`), puis, sur les Pull Requests uniquement, construit l'image Docker (sans la publier).
 * **`publish`** (push sur `main` ou tag `v*`, après le succès des tests) : se connecte à Docker Hub avec les secrets `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN`, puis publie `latest` et le SHA du commit (`main`, amd64) ou `vX.Y.Z` (tag, amd64 et arm64).
 * **`deploy`** (push sur `main`) : sur le runner GitHub, récupère l'image du SHA, démarre `docker-compose.prod.yml` avec `--wait` et vérifie `/health` à travers Nginx.
 
 Le badge en haut de ce fichier reflète l'état du dernier run sur `main`.
+
+### Qualité et sécurité
+
+* La CI s'exécute avec des permissions en lecture seule (`contents: read`).
+* **Dependabot** propose chaque semaine les mises à jour de dépendances (`.github/dependabot.yml`) et **CodeQL** analyse le code.
+* Pour signaler une faille de sécurité : [SECURITY.md](SECURITY.md).
 
 ## 11. Retour arrière (rollback)
 
