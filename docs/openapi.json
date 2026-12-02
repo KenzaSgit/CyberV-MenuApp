@@ -1515,6 +1515,22 @@
         "summary": "Health Check"
       }
     },
+    "/metrics": {
+      "get": {
+        "operationId": "application_metrics_metrics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Application Metrics"
+      }
+    },
     "/ws-test": {
       "get": {
         "operationId": "ws_test_page_ws_test_get",
